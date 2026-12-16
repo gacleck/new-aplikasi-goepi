@@ -1,0 +1,6 @@
+{
+  "name": "Goedang Kopi Braga",
+  "description": "Ekosistem pemesanan kopi online lintas platform dan dashboard admin resmi untuk Goedang Kopi Braga, Jalan Braga No. 17, Bandung.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

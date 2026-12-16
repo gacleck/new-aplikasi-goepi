@@ -1,0 +1,173 @@
+{
+  "entities": {
+    "Outlet": {
+      "title": "Outlet",
+      "description": "Physical coffee shop outlet configuration and queue state.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "address": { "type": "string", "minLength": 5, "maxLength": 200 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "openHours": { "type": "string", "minLength": 3, "maxLength": 60 },
+        "isOpen": { "type": "boolean" },
+        "avgPrepMinutes": { "type": "number" },
+        "queueCounter": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "address", "city", "openHours", "isOpen", "avgPrepMinutes", "queueCounter", "updatedAt"]
+    },
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "Coffee, beverage, pastry, or food item available at Goedang Kopi Braga.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Best Seller Braga",
+            "Kopi Susu Gula Aren",
+            "Espresso Based",
+            "Non-Coffee & Mocktail",
+            "Cemilan & Pastry",
+            "Makanan Berat"
+          ]
+        },
+        "description": { "type": "string", "minLength": 5, "maxLength": 260 },
+        "basePrice": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 300 },
+        "isBestSeller": { "type": "boolean" },
+        "isAvailable": { "type": "boolean" },
+        "calories": { "type": "number" },
+        "prepMinutes": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category", "description", "basePrice", "imageUrl", "isBestSeller", "isAvailable", "calories", "prepMinutes", "updatedAt"]
+    },
+    "Voucher": {
+      "title": "Voucher",
+      "description": "Promotional voucher code for customer checkout discounts.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[A-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "subtitle": { "type": "string", "maxLength": 140 },
+        "discountType": { "type": "string", "enum": ["percent", "fixed"] },
+        "discountValue": { "type": "number" },
+        "minSpend": { "type": "number" },
+        "maxDiscount": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "title", "subtitle", "discountType", "discountValue", "minSpend", "maxDiscount", "isActive", "updatedAt"]
+    },
+    "UserLoyalty": {
+      "title": "UserLoyalty",
+      "description": "Non-PII customer Braga Poin balance and tier summary.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "loyaltyPoints": { "type": "number" },
+        "tier": { "type": "string", "enum": ["Reguler", "Penikmat Braga", "Sultan Braga"] },
+        "totalOrders": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "loyaltyPoints", "tier", "totalOrders", "updatedAt"]
+    },
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Isolated PII profile for authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "defaultAddress": { "type": "string", "maxLength": 240 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer coffee order with custom drink options, Braga Poin discount, payment, and 5-stage live tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "outletId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "queueNumber": { "type": "string", "minLength": 2, "maxLength": 16 },
+        "orderType": { "type": "string", "enum": ["pickup", "delivery", "dine_in"] },
+        "tableNumber": { "type": "string", "maxLength": 16 },
+        "pickupSlot": { "type": "string", "maxLength": 40 },
+        "deliveryAddress": { "type": "string", "maxLength": 240 },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["QRIS", "GoPay", "OVO", "DANA", "ShopeePay", "BCA_VA", "MANDIRI_VA", "BNI_VA", "BRI_VA"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["awaiting_payment", "pending", "brewing", "ready", "completed", "cancelled"]
+        },
+        "items": { "type": "array", "description": "Bounded list (1..20) of customized beverage/food items." },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "pointsUsed": { "type": "number" },
+        "pointsDiscount": { "type": "number" },
+        "deliveryFee": { "type": "number" },
+        "total": { "type": "number" },
+        "voucherCode": { "type": "string", "maxLength": 24 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "outletId",
+        "customerName",
+        "queueNumber",
+        "orderType",
+        "tableNumber",
+        "pickupSlot",
+        "deliveryAddress",
+        "paymentMethod",
+        "status",
+        "items",
+        "subtotal",
+        "discount",
+        "pointsUsed",
+        "pointsDiscount",
+        "deliveryFee",
+        "total",
+        "voucherCode",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/outlets/{outletId}": {
+      "schema": { "$ref": "#/entities/Outlet" },
+      "description": "Outlet metadata for Jalan Braga No. 17, Bandung."
+    },
+    "/menuItems/{itemId}": {
+      "schema": { "$ref": "#/entities/MenuItem" },
+      "description": "Product catalog for Goedang Kopi Braga."
+    },
+    "/vouchers/{voucherId}": {
+      "schema": { "$ref": "#/entities/Voucher" },
+      "description": "Active promotional vouchers."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserLoyalty" },
+      "description": "User Braga Poin balance and tier summary."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateProfile" },
+      "description": "Isolated PII profile (email, phone, delivery address)."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Real-time customer orders and barista queue state."
+    }
+  }
+}

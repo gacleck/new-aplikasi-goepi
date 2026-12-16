@@ -1,0 +1,257 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'wmpserver@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidOutlet(data) {
+      return data.keys().hasAll(['name', 'address', 'city', 'openHours', 'isOpen', 'avgPrepMinutes', 'queueCounter', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'address', 'city', 'openHours', 'isOpen', 'avgPrepMinutes', 'queueCounter', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.address is string && data.address.size() >= 5 && data.address.size() <= 200
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 60
+        && data.openHours is string && data.openHours.size() >= 3 && data.openHours.size() <= 60
+        && data.isOpen is bool
+        && data.avgPrepMinutes is number && data.avgPrepMinutes >= 1 && data.avgPrepMinutes <= 120
+        && data.queueCounter is number && data.queueCounter >= 0 && data.queueCounter <= 999999
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMenuItem(data) {
+      return data.keys().hasAll(['name', 'category', 'description', 'basePrice', 'imageUrl', 'isBestSeller', 'isAvailable', 'calories', 'prepMinutes', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'category', 'description', 'basePrice', 'imageUrl', 'isBestSeller', 'isAvailable', 'calories', 'prepMinutes', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.category in ['Best Seller Braga', 'Kopi Susu Gula Aren', 'Espresso Based', 'Non-Coffee & Mocktail', 'Cemilan & Pastry', 'Makanan Berat']
+        && data.description is string && data.description.size() >= 5 && data.description.size() <= 260
+        && data.basePrice is number && data.basePrice >= 0 && data.basePrice <= 5000000
+        && data.imageUrl is string && data.imageUrl.size() <= 300
+        && data.isBestSeller is bool
+        && data.isAvailable is bool
+        && data.calories is number && data.calories >= 0 && data.calories <= 5000
+        && data.prepMinutes is number && data.prepMinutes >= 1 && data.prepMinutes <= 60
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVoucher(data) {
+      return data.keys().hasAll(['code', 'title', 'subtitle', 'discountType', 'discountValue', 'minSpend', 'maxDiscount', 'isActive', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'title', 'subtitle', 'discountType', 'discountValue', 'minSpend', 'maxDiscount', 'isActive', 'updatedAt'])
+        && data.code is string && data.code.size() >= 3 && data.code.size() <= 24 && data.code.matches('^[A-Z0-9_\\-]+$')
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 80
+        && data.subtitle is string && data.subtitle.size() <= 140
+        && data.discountType in ['percent', 'fixed']
+        && data.discountValue is number && data.discountValue >= 0 && data.discountValue <= 1000000
+        && data.minSpend is number && data.minSpend >= 0 && data.minSpend <= 10000000
+        && data.maxDiscount is number && data.maxDiscount >= 0 && data.maxDiscount <= 1000000
+        && data.isActive is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserLoyalty(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'loyaltyPoints', 'tier', 'totalOrders', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'loyaltyPoints', 'tier', 'totalOrders', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.loyaltyPoints is number && data.loyaltyPoints >= 0 && data.loyaltyPoints <= 1000000
+        && data.tier in ['Reguler', 'Penikmat Braga', 'Sultan Braga']
+        && (
+          data.tier == 'Reguler' ||
+          (data.tier == 'Penikmat Braga' && data.loyaltyPoints >= 200) ||
+          (data.tier == 'Sultan Braga' && data.loyaltyPoints >= 500)
+        )
+        && data.totalOrders is number && data.totalOrders >= 0 && data.totalOrders <= 100000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'phone', 'defaultAddress', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'phone', 'defaultAddress', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() <= 120
+        && data.phone is string && data.phone.size() <= 24
+        && data.defaultAddress is string && data.defaultAddress.size() <= 240
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['userId', 'outletId', 'customerName', 'queueNumber', 'orderType', 'tableNumber', 'pickupSlot', 'deliveryAddress', 'paymentMethod', 'status', 'items', 'subtotal', 'discount', 'pointsUsed', 'pointsDiscount', 'deliveryFee', 'total', 'voucherCode', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'outletId', 'customerName', 'queueNumber', 'orderType', 'tableNumber', 'pickupSlot', 'deliveryAddress', 'paymentMethod', 'status', 'items', 'subtotal', 'discount', 'pointsUsed', 'pointsDiscount', 'deliveryFee', 'total', 'voucherCode', 'createdAt', 'updatedAt'])
+        && data.userId is string && isValidId(data.userId)
+        && data.outletId is string && isValidId(data.outletId)
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80
+        && data.queueNumber is string && data.queueNumber.size() >= 2 && data.queueNumber.size() <= 16
+        && data.orderType in ['pickup', 'delivery', 'dine_in']
+        && data.tableNumber is string && data.tableNumber.size() <= 16
+        && data.pickupSlot is string && data.pickupSlot.size() <= 40
+        && data.deliveryAddress is string && data.deliveryAddress.size() <= 240
+        && data.paymentMethod in ['QRIS', 'GoPay', 'OVO', 'DANA', 'ShopeePay', 'BCA_VA', 'MANDIRI_VA', 'BNI_VA', 'BRI_VA']
+        && data.status in ['awaiting_payment', 'pending', 'brewing', 'ready', 'completed', 'cancelled']
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 20
+        && data.items[0] is map
+        && data.items[0].keys().hasAll(['menuItemId', 'name', 'qty', 'unitPrice'])
+        && data.items[0].name is string && data.items[0].name.size() <= 80
+        && data.items[0].qty is number && data.items[0].qty >= 1 && data.items[0].qty <= 50
+        && data.items[0].unitPrice is number && data.items[0].unitPrice >= 0
+        && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 50000000
+        && data.discount is number && data.discount >= 0 && data.discount <= 50000000
+        && data.pointsUsed is number && data.pointsUsed >= 0 && data.pointsUsed <= 1000000
+        && data.pointsDiscount is number && data.pointsDiscount >= 0 && data.pointsDiscount <= 50000000
+        && data.deliveryFee is number && data.deliveryFee >= 0 && data.deliveryFee <= 5000000
+        && data.total is number && data.total >= 0 && data.total <= 50000000
+        && data.voucherCode is string && data.voucherCode.size() <= 24
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list, write: if false;
+    }
+
+    match /outlets/{outletId} {
+      allow get: if isValidId(outletId);
+      allow list: if true;
+      allow create, update: if isAdmin()
+        && isValidId(outletId)
+        && isValidOutlet(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(outletId);
+    }
+
+    match /menuItems/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create, update: if isAdmin()
+        && isValidId(itemId)
+        && isValidMenuItem(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    match /vouchers/{voucherId} {
+      allow get: if isValidId(voucherId);
+      allow list: if true;
+      allow create, update: if isAdmin()
+        && isValidId(voucherId)
+        && isValidVoucher(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(voucherId);
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isVerified()
+        && isValidId(userId)
+        && (isOwner(userId) || isAdmin())
+        && isValidUserLoyalty(incoming(), userId)
+        && incoming().loyaltyPoints == 0
+        && incoming().tier == 'Reguler'
+        && incoming().totalOrders == 0
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUserLoyalty(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+          ) ||
+          (
+            isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['loyaltyPoints', 'tier', 'totalOrders', 'updatedAt']) &&
+            incoming().loyaltyPoints <= existing().loyaltyPoints + 250 &&
+            incoming().totalOrders <= existing().totalOrders + 1
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create, update: if isVerified()
+          && isValidId(userId)
+          && isValidId(docId)
+          && (isOwner(userId) || isAdmin())
+          && isValidUserPrivateProfile(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow delete: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isVerified()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status in ['awaiting_payment', 'pending']
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/outlets/$(incoming().outletId));
+      allow update: if isVerified()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().userId == existing().userId
+        && incoming().outletId == existing().outletId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'queueNumber'])
+          ) ||
+          (
+            existing().userId == request.auth.uid &&
+            existing().status == 'awaiting_payment' &&
+            incoming().status in ['pending', 'cancelled'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          (
+            existing().userId == request.auth.uid &&
+            existing().status == 'pending' &&
+            incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+  }
+}
